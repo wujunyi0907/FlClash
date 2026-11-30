@@ -460,6 +460,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get backup => 'Sauvegarde';
 
   @override
+  String get backupHistory => 'Historique des sauvegardes';
+
+  @override
+  String get legacyBackupFile => 'Ancien fichier de sauvegarde';
+
+  @override
   String get backupSuccess => 'Sauvegarde réussie';
 
   @override

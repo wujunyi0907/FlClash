@@ -101,7 +101,10 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
     final client = _davConnection.client;
     if (client == null) return;
     await _backup((archivePath) async {
-      await client.upload(archivePath);
+      await client.upload(
+        archivePath,
+        version: globalState.packageInfo.version,
+      );
       return true;
     });
   }
@@ -109,10 +112,14 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
   Future<void> _restoreOnWebDAV() async {
     final client = _davConnection.client;
     if (client == null) return;
+    final name = await Navigator.of(context).push<String>(
+      PagedSheetRoute(builder: (_) => DAVBackupPage(load: client.backups)),
+    );
+    if (name == null || !mounted) return;
     final option = await _pickRestoreOption();
     if (option == null || !mounted) return;
     await _restore(option, (downloadPath) async {
-      await client.download(downloadPath);
+      await client.download(downloadPath, name: name);
       return downloadPath;
     });
   }
@@ -202,9 +209,9 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
                   ),
                 ),
                 ListItem.input(
-                  title: Text(appLocalizations.file),
+                  title: Text(appLocalizations.legacyBackupFile),
                   subtitle: Text(dav.fileName),
-                  dialogTitle: appLocalizations.file,
+                  dialogTitle: appLocalizations.legacyBackupFile,
                   value: dav.fileName,
                   resetValue: defaultDavFileName,
                   maxLength: TextInputLimits.fileName,
@@ -262,6 +269,76 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
           ),
         ],
       ),
+    );
+  }
+}
+
+class DAVBackupPage extends StatefulWidget {
+  const DAVBackupPage({super.key, required this.load});
+
+  final Future<List<String>> Function() load;
+
+  @override
+  State<DAVBackupPage> createState() => _DAVBackupPageState();
+}
+
+class _DAVBackupPageState extends State<DAVBackupPage>
+    with ArrivalCacheExtentMixin<DAVBackupPage> {
+  late final Future<List<String>> _backups = widget.load();
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = context.appLocalizations;
+    return Scaffold(
+      title: localizations.backupHistory,
+      body: FutureBuilder<List<String>>(
+        future: _backups,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                userFacingErrorMessage(snapshot.error!, localizations),
+              ),
+            );
+          }
+          final names = snapshot.data ?? const <String>[];
+          return NullStatusSwitcher(
+            isLoading: !snapshot.hasData,
+            isEmpty: names.isEmpty,
+            nullStatus: NullStatus(
+              label: localizations.noData,
+              illustration: NullStatusIllustration.data,
+            ),
+            child: PrismListView(
+              scrollCacheExtent: arrivalCacheExtent,
+              padding: context.listInsets.page(
+                top: context.sectionsTopPadding,
+                bottom: 16 + context.bottomInset,
+              ),
+              itemCount: names.length,
+              itemBuilder: (_, index) => _DAVBackupRow(name: names[index]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DAVBackupRow extends StatelessWidget {
+  const _DAVBackupRow({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final backup = DAVBackup.parse(name);
+    return ListItem(
+      onTap: () => Navigator.of(context).pop(name),
+      title: Text(backup?.time.toLocal().showFull ?? name),
+      subtitle: backup == null
+          ? null
+          : Text('${backup.platform} · ${backup.version}\n$name'),
     );
   }
 }

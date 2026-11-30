@@ -436,6 +436,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backup => '백업';
 
   @override
+  String get backupHistory => '백업 기록';
+
+  @override
+  String get legacyBackupFile => '이전 백업 파일';
+
+  @override
   String get backupSuccess => '백업 완료';
 
   @override

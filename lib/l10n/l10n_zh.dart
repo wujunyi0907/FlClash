@@ -433,6 +433,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backup => '备份';
 
   @override
+  String get backupHistory => '备份历史';
+
+  @override
+  String get legacyBackupFile => '旧版备份文件';
+
+  @override
   String get backupSuccess => '备份成功';
 
   @override

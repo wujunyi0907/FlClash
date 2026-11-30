@@ -138,6 +138,8 @@
   "tip": "Tip",
   "account": "Account",
   "backup": "Backup",
+  "backupHistory": "Backup history",
+  "legacyBackupFile": "Legacy backup file",
   "backupSuccess": "Backup successful",
   "noInfo": "No info",
   "pleaseBindWebDAV": "Please bind WebDAV",

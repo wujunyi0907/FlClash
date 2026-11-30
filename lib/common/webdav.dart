@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/string.dart';
+import 'package:xml/xml.dart';
 
 final class DAVException implements Exception {
   final String method;
@@ -46,6 +47,7 @@ class DAVTransport {
   }
 
   static const _maxRedirects = 5;
+  static final _successStatus = RegExp(r'^HTTP/\S+ 2\d\d(?:\s|$)');
 
   final String user;
   final String password;
@@ -83,7 +85,11 @@ class DAVTransport {
     );
   }
 
-  Future<void> put(String path, List<int> bytes) async {
+  Future<void> put(
+    String path,
+    List<int> bytes, {
+    bool onlyIfAbsent = false,
+  }) async {
     await _send(
       'PUT',
       path,
@@ -91,9 +97,96 @@ class DAVTransport {
       headers: {
         Headers.contentTypeHeader: 'application/octet-stream',
         Headers.contentLengthHeader: bytes.length,
+        if (onlyIfAbsent) 'If-None-Match': '*',
       },
       accept: const {200, 201, 204},
     );
+  }
+
+  Future<List<String>> list(String path) async {
+    final response = await _send(
+      'PROPFIND',
+      path,
+      collection: true,
+      body: utf8.encode(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<d:propfind xmlns:d="DAV:"><d:prop>'
+        '<d:resourcetype/></d:prop></d:propfind>',
+      ),
+      headers: {
+        'Depth': '1',
+        Headers.contentTypeHeader: 'application/xml; charset=utf-8',
+      },
+      accept: const {207, 404},
+    );
+    if (response.statusCode == 404) return [];
+    final document = XmlDocument.parse(response.data as String);
+    final root = document.rootElement;
+    if (root.name.local != 'multistatus' || root.name.namespaceUri != 'DAV:') {
+      throw const FormatException('Invalid WebDAV multistatus response');
+    }
+    final collection = response.requestOptions.uri;
+    final parent = collection.pathSegments
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final names = <String>{};
+    for (final item in root.findElements('response', namespaceUri: 'DAV:')) {
+      final hrefs = item.findElements('href', namespaceUri: 'DAV:').toList();
+      if (hrefs.length != 1) {
+        throw const FormatException('Invalid WebDAV response href');
+      }
+      final uri = collection.resolve(hrefs.single.innerText);
+      if (!_sameOrigin(collection, uri)) continue;
+      final segments = uri.pathSegments
+          .where((part) => part.isNotEmpty)
+          .toList();
+      if (segments.length != parent.length + 1 ||
+          !Iterable.generate(
+            parent.length,
+          ).every((index) => parent[index] == segments[index])) {
+        continue;
+      }
+      final name = segments.last;
+      if (name == '.' ||
+          name == '..' ||
+          name.contains('/') ||
+          name.contains('\\')) {
+        continue;
+      }
+      if (_isFile(item)) names.add(name);
+    }
+    return names.toList();
+  }
+
+  static bool _isFile(XmlElement item) {
+    var isFile = false;
+    var hasType = false;
+    for (final propstat in item.findElements(
+      'propstat',
+      namespaceUri: 'DAV:',
+    )) {
+      final status = propstat.findElements('status', namespaceUri: 'DAV:');
+      if (!status.any(
+        (element) => _successStatus.hasMatch(element.innerText.trim()),
+      )) {
+        continue;
+      }
+      for (final prop in propstat.findElements('prop', namespaceUri: 'DAV:')) {
+        for (final type in prop.findElements(
+          'resourcetype',
+          namespaceUri: 'DAV:',
+        )) {
+          hasType = true;
+          if (type.findElements('collection', namespaceUri: 'DAV:').isEmpty) {
+            isFile = true;
+          }
+        }
+      }
+    }
+    if (!hasType) {
+      throw const FormatException('WebDAV response lacks resource type');
+    }
+    return isFile;
   }
 
   Future<Uint8List> get(String path) async {

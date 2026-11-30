@@ -451,6 +451,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backup => 'Резервное копирование';
 
   @override
+  String get backupHistory => 'История резервных копий';
+
+  @override
+  String get legacyBackupFile => 'Файл старой резервной копии';
+
+  @override
   String get backupSuccess => 'Резервная копия создана';
 
   @override

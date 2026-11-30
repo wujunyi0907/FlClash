@@ -24,12 +24,19 @@ class _FakeDAVClient extends DAVClient {
 }
 
 class _RecordedRequest {
-  _RecordedRequest(this.method, this.path, this.authorization, this.body);
+  _RecordedRequest(
+    this.method,
+    this.path,
+    this.authorization,
+    this.body,
+    this.ifNoneMatch,
+  );
 
   final String method;
   final String path;
   final String? authorization;
   final List<int> body;
+  final String? ifNoneMatch;
 }
 
 typedef _ScriptedResponse = ({
@@ -68,6 +75,7 @@ class _TestServer {
           request.uri.path,
           request.headers.value(HttpHeaders.authorizationHeader),
           body,
+          request.headers.value(HttpHeaders.ifNoneMatchHeader),
         ),
       );
       final index = responses.indexWhere(
@@ -105,8 +113,26 @@ class _TestServer {
             : HttpStatus.created;
         files.putIfAbsent(path, () => const []);
       case 'PUT':
-        files[path] = body;
-        response.statusCode = HttpStatus.created;
+        if (request.headers.value(HttpHeaders.ifNoneMatchHeader) == '*' &&
+            files.containsKey(path)) {
+          response.statusCode = HttpStatus.preconditionFailed;
+        } else {
+          files[path] = body;
+          response.statusCode = HttpStatus.created;
+        }
+      case 'PROPFIND':
+        response.statusCode = 207;
+        response.write('<multistatus xmlns="DAV:">');
+        for (final entry in files.keys.where((key) => key.startsWith(path))) {
+          final suffix = entry.substring(path.length);
+          if (suffix.isEmpty || suffix.contains('/')) continue;
+          response.write(
+            '<response><href>$path${Uri.encodeComponent(suffix)}</href>'
+            '<propstat><prop><resourcetype/></prop>'
+            '<status>HTTP/1.1 200 OK</status></propstat></response>',
+          );
+        }
+        response.write('</multistatus>');
       case 'GET':
         final stored = files[path];
         if (stored == null) {
@@ -135,6 +161,18 @@ void main() {
     user: 'second',
     password: 'second-password',
   );
+
+  test('backup filenames reject invalid dates without locale data', () {
+    const suffix = '_00000000-0000-4000-8000-000000000001.zip';
+    expect(
+      DAVBackup.parse('FlClash_android_1.2.3_20250230_010203$suffix'),
+      isNull,
+    );
+    expect(
+      DAVBackup.parse('FlClash_android_1.2.3_20250228_010203$suffix')?.time,
+      DateTime.utc(2025, 2, 28, 1, 2, 3),
+    );
+  });
 
   test('latest DAV connectivity check wins', () async {
     final firstResult = Completer<bool>();
@@ -256,17 +294,14 @@ void main() {
     test('upload creates the collection and puts the archive', () async {
       final archive = writeArchive(List<int>.generate(32, (index) => index));
 
-      await buildClient().upload(archive.path);
+      await buildClient().upload(archive.path, version: '1.2.3');
 
       expect(server.requests.map((item) => item.method), ['MKCOL', 'PUT']);
-      expect(
-        server.requests.last.path,
-        '/${Uri.encodeComponent(appName)}/backup.zip',
-      );
-      expect(
-        server.files['/${Uri.encodeComponent(appName)}/backup.zip'],
-        archive.readAsBytesSync(),
-      );
+      final path = server.requests.last.path;
+      final name = path.split('/').last;
+      expect(DAVBackup.parse(name)?.version, '1.2.3');
+      expect(server.requests.last.ifNoneMatch, '*');
+      expect(server.files[path], archive.readAsBytesSync());
     });
 
     test('a base path prefixes every request', () async {
@@ -279,9 +314,17 @@ void main() {
       final archive = writeArchive(const [1, 2, 3]);
       final client = buildClient();
 
-      await client.upload(archive.path);
+      await client.upload(archive.path, version: '1.2.3');
 
-      await expectLater(client.upload(archive.path), completes);
+      await expectLater(
+        client.upload(archive.path, version: '1.2.3'),
+        completes,
+      );
+      final paths = server.requests
+          .where((request) => request.method == 'PUT')
+          .map((request) => request.path)
+          .toSet();
+      expect(paths, hasLength(2));
     });
 
     test('download writes the remote archive to the given path', () async {
@@ -292,6 +335,39 @@ void main() {
       await buildClient().download(target);
 
       expect(File(target).readAsBytesSync(), payload);
+    });
+
+    test(
+      'download selects a named backup and rejects path traversal',
+      () async {
+        server.files['/$appName/selected.zip'] = [4, 5, 6];
+        final target = join(root.path, 'selected.zip');
+        final client = buildClient();
+
+        await client.download(target, name: 'selected.zip');
+        expect(File(target).readAsBytesSync(), [4, 5, 6]);
+        await expectLater(
+          client.download(target, name: '../other.zip'),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test('history is newest first and includes legacy files', () async {
+      const older =
+          'FlClash_android_1.2.3_20250101_010203_'
+          '00000000-0000-4000-8000-000000000001.zip';
+      const newer =
+          'FlClash_windows_1.2.3_20250102_010203_'
+          '00000000-0000-4000-8000-000000000002.zip';
+      server.files.addAll({
+        '/$appName/$older': [1],
+        '/$appName/$newer': [2],
+        '/$appName/backup.zip': [3],
+        '/$appName/unrelated.zip': [4],
+      });
+
+      expect(await buildClient().backups(), [newer, older, 'backup.zip']);
     });
 
     test('download reports the status the server sent', () async {

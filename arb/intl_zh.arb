@@ -138,6 +138,8 @@
   "tip": "提示",
   "account": "账号",
   "backup": "备份",
+  "backupHistory": "备份历史",
+  "legacyBackupFile": "旧版备份文件",
   "backupSuccess": "备份成功",
   "noInfo": "暂无信息",
   "pleaseBindWebDAV": "请绑定WebDAV",

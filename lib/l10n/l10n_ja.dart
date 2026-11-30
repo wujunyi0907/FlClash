@@ -437,6 +437,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backup => 'バックアップ';
 
   @override
+  String get backupHistory => 'バックアップ履歴';
+
+  @override
+  String get legacyBackupFile => '旧形式のバックアップファイル';
+
+  @override
   String get backupSuccess => 'バックアップが完了しました';
 
   @override

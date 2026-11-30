@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
@@ -131,6 +133,110 @@ void main() {
         await openAndChoose(tester, 'Restore all data'),
         RestoreOption.all,
       );
+    });
+  });
+
+  group('DAVBackupPage', () {
+    testWidgets('shows loading until backup history arrives', (tester) async {
+      final result = Completer<List<String>>();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(child: DAVBackupPage(load: () => result.future)),
+        ),
+      );
+      expect(find.byType(ActivityIndicator), findsOneWidget);
+
+      result.complete(['backup.zip']);
+      await tester.pumpAndSettle();
+      expect(find.text('backup.zip'), findsOneWidget);
+    });
+
+    testWidgets('backup history selects a file and displays its metadata', (
+      tester,
+    ) async {
+      const name =
+          'FlClash_android_1.2.3_20250102_010203_'
+          '00000000-0000-4000-8000-000000000002.zip';
+      String? selected;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: Builder(
+              builder: (context) => HostScaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    selected = await Navigator.of(context).push<String>(
+                      PagedSheetRoute(
+                        builder: (_) => DAVBackupPage(load: () async => [name]),
+                      ),
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('android · 1.2.3'), findsOneWidget);
+      await tester.tap(find.textContaining('android · 1.2.3'));
+      await tester.pumpAndSettle();
+      expect(selected, name);
+    });
+
+    testWidgets('empty backup history is visible', (tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(child: DAVBackupPage(load: () async => [])),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No data'), findsOneWidget);
+    });
+
+    testWidgets('backup history displays a listing failure', (tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: DAVBackupPage(
+              load: () async => throw Exception('listing failed'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('listing failed'), findsOneWidget);
+    });
+
+    testWidgets('scrolls through a long backup history', (tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: DAVBackupPage(
+              load: () async => [
+                for (var index = 0; index < 80; index++) 'backup-$index.zip',
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('backup-79.zip'),
+        400,
+        scrollable: find.descendant(
+          of: find.byType(PrismListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text('backup-79.zip'), findsOneWidget);
     });
   });
 

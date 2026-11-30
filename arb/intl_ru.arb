@@ -138,6 +138,8 @@
   "tip": "Подсказка",
   "account": "Аккаунт",
   "backup": "Резервное копирование",
+  "backupHistory": "История резервных копий",
+  "legacyBackupFile": "Файл старой резервной копии",
   "backupSuccess": "Резервная копия создана",
   "noInfo": "Нет информации",
   "pleaseBindWebDAV": "Привяжите WebDAV",

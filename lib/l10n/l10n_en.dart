@@ -452,6 +452,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backup => 'Backup';
 
   @override
+  String get backupHistory => 'Backup history';
+
+  @override
+  String get legacyBackupFile => 'Legacy backup file';
+
+  @override
   String get backupSuccess => 'Backup successful';
 
   @override

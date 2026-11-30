@@ -28,6 +28,80 @@ Dio _dioWith(_ScriptedAdapter adapter) => Dio()..httpClientAdapter = adapter;
 
 void main() {
   test(
+    'PROPFIND lists only immediate files with successful properties',
+    () async {
+      final adapter = _ScriptedAdapter(
+        (_) => ResponseBody.fromString('''<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+  <d:response><d:href>/base/FlClash/</d:href></d:response>
+  <d:response><d:href>/base/FlClash/backup%20one.zip</d:href>
+    <d:propstat><d:prop><d:resourcetype/></d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+  <d:response><d:href>/base/FlClash/folder/</d:href>
+    <d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+  <d:response><d:href>/base/other/stranger.zip</d:href></d:response>
+</d:multistatus>''', 207),
+      );
+      final transport = DAVTransport(
+        uri: 'http://origin.example/base',
+        user: 'user',
+        password: 'pass',
+        dio: _dioWith(adapter),
+      );
+
+      expect(await transport.list('FlClash'), ['backup one.zip']);
+      expect(adapter.requests.single.method, 'PROPFIND');
+      expect(adapter.requests.single.headers['Depth'], '1');
+    },
+  );
+
+  test(
+    'a missing collection is empty but failed properties are errors',
+    () async {
+      DAVTransport transportFor(String body, int status) => DAVTransport(
+        uri: 'http://origin.example/base',
+        user: 'user',
+        password: 'pass',
+        dio: _dioWith(
+          _ScriptedAdapter((_) => ResponseBody.fromString(body, status)),
+        ),
+      );
+
+      expect(await transportFor('', 404).list('FlClash'), isEmpty);
+      await expectLater(
+        transportFor(
+          '<multistatus xmlns="DAV:"><response>'
+          '<href>/base/FlClash/file.zip</href><propstat>'
+          '<prop><resourcetype/></prop><status>HTTP/1.1 403 Forbidden</status>'
+          '</propstat></response></multistatus>',
+          207,
+        ).list('FlClash'),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
+    'conditional upload reports a collision instead of overwriting',
+    () async {
+      final adapter = _ScriptedAdapter((_) => ResponseBody.fromString('', 412));
+      final transport = DAVTransport(
+        uri: 'http://origin.example/base',
+        user: 'user',
+        password: 'pass',
+        dio: _dioWith(adapter),
+      );
+
+      await expectLater(
+        transport.put('FlClash/backup.zip', [1], onlyIfAbsent: true),
+        throwsA(isA<DAVException>()),
+      );
+      expect(adapter.requests.single.headers['If-None-Match'], '*');
+    },
+  );
+
+  test(
     'redirect to a different origin drops the Authorization header',
     () async {
       var call = 0;

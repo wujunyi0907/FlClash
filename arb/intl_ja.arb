@@ -138,6 +138,8 @@
   "tip": "ヒント",
   "account": "アカウント",
   "backup": "バックアップ",
+  "backupHistory": "バックアップ履歴",
+  "legacyBackupFile": "旧形式のバックアップファイル",
   "backupSuccess": "バックアップが完了しました",
   "noInfo": "情報がありません",
   "pleaseBindWebDAV": "WebDAVを連携してください",

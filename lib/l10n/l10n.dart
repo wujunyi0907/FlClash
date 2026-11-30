@@ -942,6 +942,18 @@ abstract class AppLocalizations {
   /// **'Backup'**
   String get backup;
 
+  /// No description provided for @backupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup history'**
+  String get backupHistory;
+
+  /// No description provided for @legacyBackupFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy backup file'**
+  String get legacyBackupFile;
+
   /// No description provided for @backupSuccess.
   ///
   /// In en, this message translates to:

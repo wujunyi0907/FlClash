@@ -138,6 +138,8 @@
   "tip": "Astuce",
   "account": "Compte",
   "backup": "Sauvegarde",
+  "backupHistory": "Historique des sauvegardes",
+  "legacyBackupFile": "Ancien fichier de sauvegarde",
   "backupSuccess": "Sauvegarde réussie",
   "noInfo": "Aucune information",
   "pleaseBindWebDAV": "Veuillez lier un WebDAV",

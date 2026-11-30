@@ -33,7 +33,8 @@ A multi-platform proxy client based on ClashMeta. Simple to use, open source and
 - **Live views** of connections, requests, DNS queries and logs.
 - **Material You design with Apple-style interaction**: dynamic color, light and dark themes, continuous corners,
   sheets that snap between heights, and layouts that adapt from phones to desktops.
-- **Backup and restore** through WebDAV or a local file.
+- **Backup and restore** through WebDAV or a local file. WebDAV backups keep timestamped history across devices;
+  existing single-file backups remain available for restore.
 - **Platform touches**: a Quick Settings tile, per-app proxy and Android TV support on Android; a tray menu and
   global hotkeys on the desktop.
 - **Open source and ad-free**, licensed under GPL-3.0.

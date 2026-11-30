@@ -138,6 +138,8 @@
   "tip": "안내",
   "account": "계정",
   "backup": "백업",
+  "backupHistory": "백업 기록",
+  "legacyBackupFile": "이전 백업 파일",
   "backupSuccess": "백업 완료",
   "noInfo": "정보 없음",
   "pleaseBindWebDAV": "WebDAV를 연결하세요",

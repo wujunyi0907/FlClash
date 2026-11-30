@@ -460,6 +460,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get backup => 'Copia de seguridad';
 
   @override
+  String get backupHistory => 'Historial de copias de seguridad';
+
+  @override
+  String get legacyBackupFile => 'Archivo de copia anterior';
+
+  @override
   String get backupSuccess => 'Copia de seguridad completada';
 
   @override

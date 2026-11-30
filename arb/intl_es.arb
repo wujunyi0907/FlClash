@@ -138,6 +138,8 @@
   "tip": "Consejo",
   "account": "Cuenta",
   "backup": "Copia de seguridad",
+  "backupHistory": "Historial de copias de seguridad",
+  "legacyBackupFile": "Archivo de copia anterior",
   "backupSuccess": "Copia de seguridad completada",
   "noInfo": "Sin información",
   "pleaseBindWebDAV": "Vincula WebDAV",
